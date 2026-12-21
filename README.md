@@ -44,6 +44,15 @@ The optional Fast model checkbox selects fast_model. Settings reload at Start.
 Use HTTPS, or HTTP on localhost, 127.0.0.1 or [::1]. Redirects are refused.
 Keep keys out of source control. The local file is plaintext.
 
+Check the effective endpoint and model settings without opening the desktop UI:
+
+```bat
+python -m bladesky --check-config
+```
+
+The diagnostic reports whether an API key is set but never displays it. A key
+is optional for providers that do not require authentication.
+
 ## Screen sharing and control
 
 1. Hide secrets and notifications. Enter a task and an interval (1–3600 seconds).

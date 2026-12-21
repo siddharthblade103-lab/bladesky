@@ -1,6 +1,13 @@
+import contextlib
+import io
+import json
+import os
+import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+import core
+from bladesky import main
 from core import Changes, Gate, frame, pack
 
 
@@ -52,3 +59,38 @@ class Tests(unittest.TestCase):
                        ["click", True, 2], ["click", 10, 0], [["key", "tab"]],
                        ["run", "cmd"], ["type", "a", "b"], None):
             self.assertIsNone(gate.offer(action, (10, 10), (20, 20)))
+
+    def test_check_config_does_not_print_api_key(self):
+        secret = "test-key-not-for-output"
+        with tempfile.TemporaryDirectory() as directory:
+            config_dir = os.path.join(directory, ".bladesky")
+            os.mkdir(config_dir)
+            with open(os.path.join(config_dir, "config.json"), "w", encoding="utf8") as config:
+                json.dump({"endpoint": "https://example.org/v1/chat/completions",
+                           "model": "vision-model", "api_key": secret}, config)
+            output = io.StringIO()
+            with patch.object(core, "HOME", core.Path(config_dir)), \
+                    patch.dict(os.environ, {}, clear=True), \
+                    contextlib.redirect_stdout(output):
+                result = main(["--check-config"])
+        self.assertEqual(result, 0)
+        self.assertIn("Endpoint: configured", output.getvalue())
+        self.assertIn("Model: configured", output.getvalue())
+        self.assertIn("API key: configured", output.getvalue())
+        self.assertNotIn(secret, output.getvalue())
+
+    def test_check_config_reports_invalid_settings_without_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config_dir = os.path.join(directory, ".bladesky")
+            os.mkdir(config_dir)
+            with open(os.path.join(config_dir, "config.json"), "w", encoding="utf8") as config:
+                json.dump({"endpoint": "http://example.org", "model": "vision-model",
+                           "api_key": "must-not-be-printed"}, config)
+            output = io.StringIO()
+            with patch.object(core, "HOME", core.Path(config_dir)), \
+                    patch.dict(os.environ, {}, clear=True), \
+                    contextlib.redirect_stdout(output):
+                result = main(["--check-config"])
+        self.assertEqual(result, 1)
+        self.assertIn("Configuration invalid", output.getvalue())
+        self.assertNotIn("must-not-be-printed", output.getvalue())

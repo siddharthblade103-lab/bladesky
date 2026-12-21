@@ -1,14 +1,23 @@
 """BladeSky desktop overlay. All UI and approval state lives on the Tk thread."""
+import argparse
 import json
 import queue
 import threading
-import tkinter as tk
-from tkinter import messagebox, ttk
-from urllib.error import HTTPError
-from urllib.parse import urlsplit
 
-import wininput
 from core import HOME, Changes, Gate, frame, pack, settings, suggest
+
+
+def check_config():
+    try:
+        endpoint, model, key = settings(False)
+    except Exception:
+        print("Configuration invalid: check endpoint and model settings.")
+        return 1
+    print("Endpoint: configured")
+    print("Model: configured")
+    print("API key: " + ("configured" if key else "not set (optional)"))
+    print("Configuration valid.")
+    return 0
 
 
 def context(root):
@@ -238,6 +247,25 @@ class Assistant:
         self.schedule("Waiting", self.delay, self.capture)
 
 
-if __name__ == "__main__":
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="BladeSky desktop assistant")
+    parser.add_argument("--check-config", action="store_true",
+                        help="validate settings without starting the desktop UI")
+    args = parser.parse_args(argv)
+    if args.check_config:
+        return check_config()
+
+    global HTTPError, messagebox, tk, ttk, urlsplit, wininput
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+    from urllib.error import HTTPError
+    from urllib.parse import urlsplit
+    import wininput
+
     app = Assistant(tk.Tk())
     app.root.mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
